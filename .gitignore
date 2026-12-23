@@ -4,5 +4,5 @@ coverage/
 .env.*
 !.env.example
 .data/
-storage/
+/storage/
 *.log
