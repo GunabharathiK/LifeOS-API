@@ -1,0 +1,48 @@
+{
+  "name": "lifeos-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "pdfjs-dist": "^6.5.438",
+    "pino": "^10.4.0",
+    "sharp": "^0.35.6",
+    "tesseract.js": "^7.0.0",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "db": "node scripts/dev-db.js",
+    "dev": "concurrently -k -n db,api \"npm run db\" \"npm run dev:api\"",
+    "start": "node src/server.js",
+    "worker": "node src/server.js --worker",
+    "test": "vitest run",
+    "dev:api": "node --watch-path=src src/server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

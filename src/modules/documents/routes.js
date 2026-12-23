@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import { env } from '../../config/env.js';
+import { idParams, validate } from '../../shared/validation.js';
+import { receiveFiles } from '../files/index.js';
+import { aiAvailable } from './ai.js';
+import { asTypeParams, fromFileBody, listQuery, retryBody, saveBody, uploadBody } from './schemas.js';
+import * as documents from './service.js';
+import { typeList } from './types.js';
+
+const params = { params: idParams };
+export const router = Router();
+router.get('/types', (_req, res) => res.json({ types: typeList(), ai: aiAvailable(), maxMb: env.MAX_UPLOAD_MB }));
+router.get('/', validate({ query: listQuery }), async (req, res) => res.json(await documents.list(req.user, req.valid.query)));
+router.post('/', receiveFiles, validate({ body: uploadBody }), async (req, res) => res.status(201).json(await documents.upload(req.user, req.files, req.valid.body.hint)));
+router.post('/from-file', validate({ body: fromFileBody }), async (req, res) => res.status(202).json(await documents.readStored(req.user, req.valid.body.fileId)));
+router.get('/:id', validate(params), async (req, res) => res.json(await documents.detail(req.user, req.valid.params.id)));
+router.get('/:id/as/:type', validate({ params: asTypeParams }), async (req, res) => res.json(await documents.reclassify(req.user, req.valid.params.id, req.valid.params.type)));
+router.post('/:id/save', validate({ ...params, body: saveBody }), async (req, res) => res.json(await documents.save(req.user, req.valid.params.id, req.valid.body)));
+router.post('/:id/reject', validate(params), async (req, res) => res.json(await documents.reject(req.user, req.valid.params.id)));
+router.post('/:id/retry', validate({ ...params, body: retryBody }), async (req, res) => res.status(202).json(await documents.retry(req.user, req.valid.params.id, req.valid.body)));
+router.delete('/:id', validate(params), async (req, res) => { await documents.remove(req.user, req.valid.params.id); res.status(204).end(); });
