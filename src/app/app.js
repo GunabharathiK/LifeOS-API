@@ -21,7 +21,7 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   app.locals.modules = modules;
-  app.use(helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:'], frameSrc: ["'self'", 'blob:'], upgradeInsecureRequests: env.COOKIE_SECURE ? [] : null } } }));
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:'], frameSrc: ["'self'", 'blob:'], upgradeInsecureRequests: env.COOKIE_SECURE ? [] : null } } }));
 
   const api = Router();
   api.use(cors({ origin: env.CLIENT_ORIGINS, credentials: true }));
