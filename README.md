@@ -69,5 +69,5 @@ The browser tests are in LifeOS-UI and use this folder.
 - **Text recognition** reads English. You check every detail before anything is saved.
 - **Card numbers, CVVs, PINs and passwords** are refused in finance fields and removed from recognised text.
   The original picture is kept as you uploaded it, so don't upload pictures that show them.
-- **A forgotten password can't be reset by email**, because no email service is set up.
+- **A forgotten password can't be reset by text message or email**, because neither service is set up.
 - **The vault has its own master password** that nobody can reset. Keep the recovery key it gives you, and read [its limits](docs/VAULT.md#limits-to-know-about).

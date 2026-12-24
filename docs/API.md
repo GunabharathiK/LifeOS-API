@@ -20,7 +20,7 @@ Exact fields are the Zod schemas in each server module's `schemas.js`, which als
 | Request | Purpose |
 |---|---|
 | `GET /auth/status` | Whether registration is open |
-| `POST /auth/register`, `POST /auth/login` | `{ name?, email, password }` |
+| `POST /auth/register`, `POST /auth/login` | `{ name?, phone, password }` |
 | `POST /auth/logout`, `POST /auth/logout-all` | This device, or every device |
 | `GET /auth/me`, `PATCH /auth/me` | Profile, timezone and preferences |
 | `POST /auth/password` | `{ currentPassword, newPassword }`; signs out other devices |

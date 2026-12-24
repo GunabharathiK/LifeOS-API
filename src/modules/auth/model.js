@@ -3,7 +3,8 @@ import { env } from '../../config/env.js';
 
 const schema = new mongoose.Schema({
   name: { type: String, required: true },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  // Ten digits, without the country code. Sparse, so an account that has no number yet doesn't block the index.
+  phone: { type: String, required: true, unique: true, sparse: true },
   passwordHash: { type: String, required: true, select: false },
   tokenVersion: { type: Number, default: 0 },
   timezone: { type: String, default: env.DEFAULT_TIMEZONE },

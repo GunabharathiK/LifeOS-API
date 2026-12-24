@@ -117,7 +117,7 @@ Every document has `userId`, `createdAt` and `updatedAt`. Main indexes:
 
 | Collection | Holds | Indexes beyond `userId` |
 |---|---|---|
-| users | profile, preferences, timezone | unique email |
+| users | profile, preferences, timezone | unique phone |
 | categories | task, income and expense categories | unique (user, kind, parent, name) |
 | tasks | one-off tasks and recurring series | (user, date); unique (user, source) |
 | taskOccurrences | completion, skip and per-date overrides | unique (task, date); (user, date) |

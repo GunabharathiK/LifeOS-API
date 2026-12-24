@@ -21,12 +21,13 @@ export function useApp() {
   return ctx;
 }
 
-/** A signed-in API client. Extra users are created directly, because registration closes after the first. */
-export async function signIn(ctx, email = 'me@example.com') {
+let nextPhone = 9000000000;
+/** A signed-in API client. The label only names the account in the test. Extra users are created directly, because registration closes after the first. */
+export async function signIn(ctx, label = 'me@example.com') {
   const { User } = await import('../../src/modules/auth/model.js');
   const { emit } = await import('../../src/shared/bus.js');
   const { issueToken } = await import('../../src/modules/auth/service.js');
-  const user = await User.create({ name: 'Tester', email, passwordHash: 'unused' });
+  const user = await User.create({ name: `Tester ${label}`, phone: String(nextPhone++), passwordHash: 'unused' });
   await emit('user.created', { userId: user.id, user });
   const cookie = `mlo_session=${issueToken(user)}`;
   const call = (method) => async (url, body) => {
