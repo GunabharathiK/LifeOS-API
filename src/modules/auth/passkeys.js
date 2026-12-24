@@ -1,5 +1,6 @@
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { env } from '../../config/env.js';
+import { emit } from '../../shared/bus.js';
 import { AppError, badRequest, notFound } from '../../shared/errors.js';
 import { Passkey, PasskeyChallenge, User } from './model.js';
 import { verifyPassword } from './service.js';
@@ -22,8 +23,11 @@ const redeem = (purpose, userId = null) => async (challenge) => !!(await Passkey
 
 export const anyPasskeys = async () => !!(await Passkey.exists({}));
 export const list = (userId) => Passkey.find({ userId }).sort({ createdAt: 1 }).select('name createdAt lastUsedAt');
+export const ownsPasskey = async (userId, credentialId) => !!(await Passkey.exists({ userId, credentialId }));
 export async function remove(userId, id) {
-  if (!(await Passkey.findOneAndDelete({ _id: id, userId }))) throw notFound('Device');
+  const key = await Passkey.findOneAndDelete({ _id: id, userId });
+  if (!key) throw notFound('Device');
+  await emit('passkey.removed', { userId, credentialId: key.credentialId });
 }
 
 /** Needs the password again, so a phone left unlocked can't be used to add someone else's fingerprint. */
@@ -33,6 +37,7 @@ export async function startAdding(user, password, origin) {
   const known = await Passkey.find({ userId: user.id, rpID });
   const options = await generateRegistrationOptions({
     rpName: 'My Life Organizer', rpID, userID: new TextEncoder().encode(user.id), userName: user.phone, userDisplayName: user.name, attestationType: 'none',
+    extensions: { prf: {} }, // lets the vault ask this passkey for a secret that never leaves the browser
     excludeCredentials: known.map((k) => ({ id: k.credentialId, transports: k.transports })),
     authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
   });

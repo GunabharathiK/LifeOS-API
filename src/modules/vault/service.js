@@ -1,12 +1,14 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { AppError, conflict, notFound } from '../../shared/errors.js';
+import { on } from '../../shared/bus.js';
+import { AppError, badRequest, conflict, notFound } from '../../shared/errors.js';
 import { withTransaction } from '../../config/db.js';
-import { verifyPassword } from '../auth/index.js';
+import { ownsPasskey, verifyPassword } from '../auth/index.js';
 import { VaultAuditLog, VaultCategory, VaultRecord, VaultSettings } from './model.js';
 
 const SESSION_MS = 12 * 3600_000;
 const MAX_SESSIONS = 10;
 const MAX_RECORDS = 5000;
+const MAX_DEVICES = 10;
 const FREE_ATTEMPTS = 5;
 const sha256 = (v) => createHash('sha256').update(v).digest('hex');
 const same = (a, b) => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
@@ -31,7 +33,7 @@ const newSession = () => {
 /** What the lock screen needs. The wrapped keys are not included: they are handed out only after a correct proof. */
 export async function status(userId) {
   const s = await VaultSettings.findOne({ userId });
-  return s ? { initialized: true, kdf: s.master.kdf, hasRecovery: !!s.recovery, autoLockMinutes: s.autoLockMinutes } : { initialized: false };
+  return s ? { initialized: true, kdf: s.master.kdf, hasRecovery: !!s.recovery, autoLockMinutes: s.autoLockMinutes, devices: s.devices.map(({ credentialId, name, salt }) => ({ credentialId, name, salt })) } : { initialized: false };
 }
 export async function setup(userId, { master, recovery, autoLockMinutes }) {
   const { token, session } = newSession();
@@ -48,25 +50,28 @@ const countTry = [
   { $set: { blockedUntil: { $cond: [{ $gte: ['$failedAttempts', FREE_ATTEMPTS] },
     { $add: ['$$NOW', { $min: [{ $multiply: [30_000, { $pow: [2, { $min: [{ $subtract: ['$failedAttempts', FREE_ATTEMPTS] }, 10] }] }] }, 15 * 60_000] }] }, null] } } },
 ];
-async function checkProof(userId, method, proof) {
+const WRONG = { master: 'Master password is incorrect', recovery: 'That recovery key is not correct', device: 'Fingerprint unlock no longer works on this device. Use your master password, then turn it on again.' };
+const deviceOf = (s, credentialId) => s.devices.find((d) => d.credentialId === credentialId);
+async function checkProof(userId, method, proof, credentialId) {
   const s = await VaultSettings.findOneAndUpdate(
     { userId, $or: [{ blockedUntil: null }, { blockedUntil: { $lte: new Date() } }] }, countTry, { returnDocument: 'after', timestamps: false, updatePipeline: true });
   if (!s) throw tooMany((await settingsOf(userId)).blockedUntil ?? new Date());
-  const expected = s[method]?.proofHash;
+  const expected = (method === 'device' ? deviceOf(s, credentialId) : s[method])?.proofHash;
   if (expected && same(expected, sha256(proof))) {
     await VaultSettings.updateOne({ _id: s._id }, { $set: { failedAttempts: 0, blockedUntil: null } }, { timestamps: false });
     return s;
   }
   await audit(userId, 'vault.unlock_failed');
-  throw new AppError(403, 'BAD_MASTER_PASSWORD', method === 'recovery' ? 'That recovery key is not correct' : 'Master password is incorrect');
+  throw new AppError(403, 'BAD_MASTER_PASSWORD', WRONG[method]);
 }
-export async function unlock(userId, { proof }) {
-  const s = await checkProof(userId, 'master', proof);
+/** With a credentialId the proof comes from that device's fingerprint secret, otherwise from the master password. */
+export async function unlock(userId, { proof, credentialId }) {
+  const s = await checkProof(userId, credentialId ? 'device' : 'master', proof, credentialId);
   const { token, session } = newSession();
   const live = s.sessions.filter((x) => x.expiresAt > new Date()).slice(1 - MAX_SESSIONS);
   await VaultSettings.updateOne({ _id: s._id }, { $set: { sessions: [...live, session] } }, { timestamps: false });
   await audit(userId, 'vault.unlocked');
-  return { token, key: s.master.keys.vault };
+  return { token, key: credentialId ? deviceOf(s, credentialId).key : s.master.keys.vault };
 }
 /** Hands out both wrapped keys: to reveal or save a PIN, change the password, restore, or recover. */
 export const verify = async (userId, { method, proof }) => ({ keys: (await checkProof(userId, method, proof))[method].keys });
@@ -85,8 +90,8 @@ export async function lock(userId, tokenHash, reason) {
 export async function changeMaster(userId, { method, proof, master }) {
   const s = await checkProof(userId, method, proof);
   const { token, session } = newSession();
-  // Replacing the session list locks the vault everywhere else.
-  await VaultSettings.updateOne({ _id: s._id }, { $set: { master: hashMaster(master), sessions: [session] } });
+  // Replacing the session list locks the vault everywhere else. Fingerprints go too: one may have been added with the old password.
+  await VaultSettings.updateOne({ _id: s._id }, { $set: { master: hashMaster(master), sessions: [session], devices: [] } });
   await audit(userId, 'vault.password_changed');
   return { token };
 }
@@ -95,6 +100,21 @@ export async function changeRecovery(userId, { proof, recovery }) {
   await VaultSettings.updateOne({ _id: s._id }, { $set: { recovery: recovery && hashMaster(recovery) } });
   await audit(userId, 'vault.recovery_changed');
 }
+/** Needs the master password, so an open vault on an unattended phone isn't enough to add a fingerprint. */
+export async function addDevice(userId, { proof, device }) {
+  const s = await checkProof(userId, 'master', proof);
+  if (!(await ownsPasskey(userId, device.credentialId))) throw badRequest('Add this device under Settings, Fingerprint and face login, first');
+  const others = s.devices.filter((d) => d.credentialId !== device.credentialId);
+  if (others.length >= MAX_DEVICES) throw conflict('TOO_MANY_DEVICES', `At most ${MAX_DEVICES} devices can open the vault with a fingerprint`);
+  await VaultSettings.updateOne({ _id: s._id }, { $set: { devices: [...others, hashMaster(device)] } });
+  await audit(userId, 'vault.device_added');
+}
+export async function removeDevice(userId, credentialId) {
+  const r = await VaultSettings.updateOne({ userId, 'devices.credentialId': credentialId }, { $pull: { devices: { credentialId } } });
+  if (r.modifiedCount) await audit(userId, 'vault.device_removed');
+}
+// Removing a lost phone in Settings also stops it from opening the vault.
+on('passkey.removed', ({ userId, credentialId }) => removeDevice(userId, credentialId));
 export const updateSettings = (userId, patch) => VaultSettings.updateOne({ userId }, { $set: patch });
 
 /** The only way on without the master password or recovery key: everything encrypted is deleted. */

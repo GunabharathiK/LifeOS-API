@@ -21,7 +21,7 @@ const done = (res) => res.status(204).end();
 // A LifeOS session is enough for these. Those that take a proof check it themselves.
 router.get('/', async (req, res) => res.json(await vault.status(req.user.id)));
 router.post('/setup', body(s.setupSchema), async (req, res) => res.status(201).json(await vault.setup(req.user.id, req.valid.body)));
-router.post('/unlock', guess, body(s.proofSchema), async (req, res) => res.json(await vault.unlock(req.user.id, req.valid.body)));
+router.post('/unlock', guess, body(s.unlockSchema), async (req, res) => res.json(await vault.unlock(req.user.id, req.valid.body)));
 router.post('/verify', guess, body(s.verifySchema), async (req, res) => res.json(await vault.verify(req.user.id, req.valid.body)));
 router.put('/master', guess, body(s.masterSchema), async (req, res) => res.json(await vault.changeMaster(req.user.id, req.valid.body)));
 router.post('/erase', guess, body(s.eraseSchema), async (req, res) => { await vault.erase(req.user, req.valid.body.password); done(res); });
@@ -31,6 +31,8 @@ router.use(vault.requireVault);
 router.post('/lock', body(s.lockSchema), async (req, res) => { await vault.lock(req.user.id, req.vaultTokenHash, req.valid.body.reason); done(res); });
 router.patch('/settings', body(s.settingsSchema), async (req, res) => { await vault.updateSettings(req.user.id, req.valid.body); done(res); });
 router.put('/recovery', guess, body(s.recoverySchema), async (req, res) => { await vault.changeRecovery(req.user.id, req.valid.body); done(res); });
+router.put('/devices', guess, body(s.deviceSchema), async (req, res) => { await vault.addDevice(req.user.id, req.valid.body); done(res); });
+router.delete('/devices', body(s.deviceRemoveSchema), async (req, res) => { await vault.removeDevice(req.user.id, req.valid.body.credentialId); done(res); });
 router.get('/audit', validate({ query: s.auditQuery }), async (req, res) => res.json(await vault.listAudit(req.user.id, req.valid.query.limit)));
 router.post('/backup', guess, body(s.proofSchema), async (req, res) => res.json(await vault.backup(req.user.id, req.valid.body)));
 router.post('/restore', body(s.restoreSchema), async (req, res) => { await vault.restore(req.user.id, req.valid.body); done(res); });

@@ -19,6 +19,10 @@ const type = z.enum(RECORD_TYPES);
 const method = z.enum(['master', 'recovery']);
 
 export const setupSchema = z.strictObject({ master, recovery, autoLockMinutes });
+const credentialId = z.string().min(1).max(1400).regex(/^[\w-]+$/);
+export const unlockSchema = z.strictObject({ proof, credentialId: credentialId.optional() });
+export const deviceSchema = z.strictObject({ proof, device: z.strictObject({ credentialId, name: z.string().trim().min(1).max(60), salt: base64(32), proof, key: blob }) });
+export const deviceRemoveSchema = z.strictObject({ credentialId });
 export const proofSchema = z.strictObject({ proof });
 export const verifySchema = z.strictObject({ method, proof });
 export const masterSchema = z.strictObject({ method, proof, master });

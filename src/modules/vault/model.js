@@ -9,7 +9,7 @@ const Keys = new mongoose.Schema({ vault: { type: Blob, required: true }, pin: {
 
 export const RECORD_TYPES = ['login', 'bank', 'note', 'wifi', 'other'];
 export const AUDIT_EVENTS = [
-  'vault.created', 'vault.unlocked', 'vault.unlock_failed', 'vault.locked', 'vault.erased', 'vault.password_changed', 'vault.recovery_changed',
+  'vault.created', 'vault.unlocked', 'vault.unlock_failed', 'vault.locked', 'vault.erased', 'vault.password_changed', 'vault.recovery_changed', 'vault.device_added', 'vault.device_removed',
   'record.created', 'record.updated', 'record.deleted', 'backup.created', 'backup.restored',
 ];
 
@@ -20,6 +20,8 @@ export const VaultSettings = defineModel('VaultSettings', 'vault_settings', {
     proofHash: { type: String, required: true }, keys: { type: Keys, required: true },
   },
   recovery: { type: new mongoose.Schema({ proofHash: { type: String, required: true }, keys: { type: Keys, required: true } }, { _id: false }), default: null },
+  // Fingerprint unlock. Wraps the vault key only: ATM PINs still need the master password. salt is not secret.
+  devices: { type: [new mongoose.Schema({ credentialId: { type: String, required: true }, name: { type: String, required: true }, salt: { type: String, required: true }, proofHash: { type: String, required: true }, key: { type: Blob, required: true } }, { _id: false })], default: [] },
   autoLockMinutes: { type: Number, default: 5 },
   failedAttempts: { type: Number, default: 0 },
   blockedUntil: { type: Date, default: null },

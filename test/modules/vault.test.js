@@ -39,7 +39,7 @@ describe('vault access', () => {
   });
   it('gives the lock screen no key material', async () => {
     const { body } = await v.me.get('/vault');
-    expect(Object.keys(body).sort()).toEqual(['autoLockMinutes', 'hasRecovery', 'initialized', 'kdf']);
+    expect(Object.keys(body).sort()).toEqual(['autoLockMinutes', 'devices', 'hasRecovery', 'initialized', 'kdf']);
   });
   it('opens with the right proof, and a lock ends that session', async () => {
     const res = await v.me.post('/vault/unlock', { proof: v.proof });
@@ -123,6 +123,42 @@ describe('records', () => {
   it('is left out of the search shared by all modules', async () => {
     await v.vault.post('/records', record());
     expect(JSON.stringify((await v.me.get('/search?q=login')).body)).not.toContain('vault');
+  });
+});
+
+describe('fingerprint unlock', () => {
+  const passkey = async (v) => { const credentialId = randomBytes(16).toString('base64url'); const _id = new mongoose.Types.ObjectId(); await db('passkeys').insertOne({ _id, userId: v.me.user._id, name: 'Phone', rpID: 'localhost', credentialId, publicKey: Buffer.alloc(1) }); return { credentialId, passkeyId: String(_id) }; };
+  const device = (credentialId, proof = b64(32)) => ({ credentialId, name: 'Phone', salt: b64(32), proof, key: blob() });
+  it('is added only with the master password, for a device of this account', async () => {
+    const v = await newVault('finger@example.com'); const { credentialId } = await passkey(v); const d = device(credentialId);
+    expect((await v.me.put('/vault/devices', { proof: v.proof, device: d })).status).toBe(423);
+    expect((await v.vault.put('/devices', { proof: b64(32), device: d })).status).toBe(403);
+    expect((await v.vault.put('/devices', { proof: v.proof, device: device('someone-elses') })).status).toBe(400);
+    expect((await v.vault.put('/devices', { proof: v.proof, device: { ...d, secret: 'x' } })).status).toBe(400);
+    expect((await v.vault.put('/devices', { proof: v.proof, device: d })).status).toBe(204);
+    const status = (await v.me.get('/vault')).body;
+    expect(status.devices).toEqual([{ credentialId, name: 'Phone', salt: d.salt }]); // no wrapped key or proof before unlocking
+    const res = await v.me.post('/vault/unlock', { proof: d.proof, credentialId });
+    expect([res.status, res.body.key]).toEqual([200, d.key]);
+    expect((await withToken(v.me, res.body.token).get('/records')).status).toBe(200);
+    expect(JSON.stringify(await db('vault_settings').findOne({ userId: v.me.user._id }))).not.toContain(d.proof);
+  });
+  it('opens nothing with a wrong or borrowed proof, and never hands out the PIN key', async () => {
+    const v = await newVault('finger2@example.com'); const { credentialId } = await passkey(v); const d = device(credentialId);
+    await v.vault.put('/devices', { proof: v.proof, device: d });
+    for (const body of [{ proof: b64(32), credentialId }, { proof: v.proof, credentialId }, { proof: d.proof }, { proof: d.proof, credentialId: 'unknown' }]) expect((await v.me.post('/vault/unlock', body)).status).toBe(403);
+    expect((await v.me.post('/vault/verify', { method: 'device', proof: d.proof })).status).toBe(400);
+  });
+  it('ends when the device is removed or the master password changes, and is left out of backups', async () => {
+    const v = await newVault('finger3@example.com'); const a = await passkey(v); const b = await passkey(v); const [da, dB] = [device(a.credentialId), device(b.credentialId)];
+    for (const d of [da, dB]) await v.vault.put('/devices', { proof: v.proof, device: d });
+    expect(JSON.stringify((await v.vault.post('/backup', { proof: v.proof })).body)).not.toContain(da.key.ct);
+    expect((await v.me.del(`/auth/passkeys/${a.passkeyId}`)).status).toBe(204);
+    expect((await v.me.post('/vault/unlock', { proof: da.proof, credentialId: a.credentialId })).status).toBe(403);
+    expect((await v.me.post('/vault/unlock', { proof: dB.proof, credentialId: b.credentialId })).status).toBe(200);
+    await v.me.put('/vault/master', { method: 'master', proof: v.proof, master: master(b64(32)) });
+    expect((await v.me.post('/vault/unlock', { proof: dB.proof, credentialId: b.credentialId })).status).toBe(403);
+    expect((await v.me.get('/vault')).body.devices).toEqual([]);
   });
 });
 
