@@ -5,6 +5,8 @@ import { timeKey } from '../../shared/dates.js';
 import { PushSubscription } from './model.js';
 
 export const pushConfigured = () => !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
+// How long the push service keeps trying a phone that is off or offline. Matches how late a reminder may still fire.
+const KEEP_TRYING = 12 * 3600;
 /** Swapped in tests. */
 export const transport = { send: sendNotification };
 
@@ -26,7 +28,7 @@ export async function pushToUser(user, payload) {
   const subs = await PushSubscription.find({ userId: user.id });
   const sent = await Promise.all(subs.map(async (s) => {
     try {
-      await transport.send({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, JSON.stringify(payload), { vapidDetails, TTL: 3600, urgency: 'high', timeout: 10_000 });
+      await transport.send({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, JSON.stringify(payload), { vapidDetails, TTL: KEEP_TRYING, urgency: 'high', timeout: 10_000 });
       return true;
     } catch (err) {
       if (err.statusCode === 404 || err.statusCode === 410) await s.deleteOne(); // the browser unsubscribed

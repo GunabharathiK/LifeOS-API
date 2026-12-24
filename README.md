@@ -65,7 +65,9 @@ The browser tests are in LifeOS-UI and use this folder.
 
 - **Offline:** the app opens and says it is offline. Viewing and changing data needs the server; nothing is
   queued or shown as saved when it isn't.
-- **Reminders** are sent by the server, so the server must be running.
+- **Reminders** are sent by the server, so the server must be running. A free Render service sleeps after 15 minutes without
+  requests, so `.github/workflows/keep-awake.yml` calls it every 5 minutes. GitHub can start those calls late, so a reminder can
+  still be a few minutes late; a paid Render instance or an uptime monitor is exact.
 - **Text recognition** reads English. You check every detail before anything is saved.
 - **Card numbers, CVVs, PINs and passwords** are refused in finance fields and removed from recognised text.
   The original picture is kept as you uploaded it, so don't upload pictures that show them.

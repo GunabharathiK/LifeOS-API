@@ -79,6 +79,7 @@ describe('web push', () => {
     const send = vi.spyOn(transport, 'send').mockResolvedValue({});
     expect((await me.post('/notifications/push/test')).body.sent).toBe(1);
     expect(JSON.parse(send.mock.calls[0][1]).title).toBe('Notifications work');
+    expect(send.mock.calls[0][2]).toMatchObject({ TTL: 12 * 3600, urgency: 'high' }); // still arrives after the phone was off
     send.mockRejectedValue(Object.assign(new Error('gone'), { statusCode: 410 }));
     expect((await me.post('/notifications/push/test')).body.sent).toBe(0);
     send.mockResolvedValue({});

@@ -1,0 +1,14 @@
+# Reminders are sent by the server. A free Render service sleeps after 15 minutes without requests, which stops them.
+name: Keep the API awake
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: keep-awake
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --max-time 90 --retry 2 --retry-all-errors https://lifeos-api-secj.onrender.com/api/health
