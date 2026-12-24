@@ -19,10 +19,13 @@ Exact fields are the Zod schemas in each server module's `schemas.js`, which als
 
 | Request | Purpose |
 |---|---|
-| `GET /auth/status` | Whether registration is open |
+| `GET /auth/status` | Whether registration is open, and whether any device has fingerprint login |
 | `POST /auth/register`, `POST /auth/login` | `{ name?, phone, password }` |
 | `POST /auth/logout`, `POST /auth/logout-all` | This device, or every device |
 | `GET /auth/me`, `PATCH /auth/me` | Profile, timezone and preferences |
+| `POST /auth/passkeys/login/start`, `POST /auth/passkeys/login` | Log in with a fingerprint or face |
+| `GET /auth/passkeys`, `DELETE /auth/passkeys/:id` | Devices with fingerprint login |
+| `POST /auth/passkeys/start`, `POST /auth/passkeys` | Add this device; `start` needs `{ password }` |
 | `POST /auth/password` | `{ currentPassword, newPassword }`; signs out other devices |
 
 ## Tasks, calendar and overview

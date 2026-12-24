@@ -12,6 +12,11 @@ const password = z.string().min(10, 'Use at least 10 characters')
 export const registerSchema = z.object({ name: requiredText('Name', 80), phone, password });
 export const loginSchema = z.object({ phone, password: z.string().min(1, 'Enter your password').max(200) });
 export const passwordSchema = z.object({ currentPassword: z.string().min(1, 'Enter your current password').max(200), newPassword: password });
+const base64url = z.string().min(1).max(20_000).regex(/^[\w-]+$/);
+const credential = (response) => z.object({ id: base64url, rawId: base64url, type: z.literal('public-key'), clientExtensionResults: z.record(z.string(), z.any()).default({}), authenticatorAttachment: z.string().max(30).nullish(), response });
+export const passkeyStartSchema = z.object({ password: z.string().min(1, 'Enter your password').max(200) });
+export const passkeyAddSchema = z.object({ name: requiredText('Device name', 60), response: credential(z.object({ clientDataJSON: base64url, attestationObject: base64url, transports: z.array(z.string().max(30)).max(10).optional() })) });
+export const passkeyLoginSchema = z.object({ response: credential(z.object({ clientDataJSON: base64url, authenticatorData: base64url, signature: base64url, userHandle: base64url.nullish() })) });
 export const profileSchema = z.object({
   name: requiredText('Name', 80).optional(),
   timezone: timezone.optional(),

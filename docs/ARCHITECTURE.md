@@ -118,6 +118,8 @@ Every document has `userId`, `createdAt` and `updatedAt`. Main indexes:
 | Collection | Holds | Indexes beyond `userId` |
 |---|---|---|
 | users | profile, preferences, timezone | unique phone |
+| passkeys | public keys for fingerprint and face login | unique credential |
+| passkeyChallenges | one-time login challenges, deleted when used or after 5 minutes | unique challenge |
 | categories | task, income and expense categories | unique (user, kind, parent, name) |
 | tasks | one-off tasks and recurring series | (user, date); unique (user, source) |
 | taskOccurrences | completion, skip and per-date overrides | unique (task, date); (user, date) |
